@@ -2,3 +2,7 @@
 *.log
 node_modules/
 _workspace/
+.vercel
+build_chat.cjs
+*.bak
+_wf_chat/
