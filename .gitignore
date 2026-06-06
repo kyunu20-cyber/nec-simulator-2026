@@ -6,3 +6,5 @@ _workspace/
 build_chat.cjs
 *.bak
 _wf_chat/
+_review/
+apply_fixes.cjs
