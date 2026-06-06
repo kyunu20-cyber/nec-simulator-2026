@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>선관위 시뮬레이션 2026 — 투표용지 대란</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171c23; --panel2:#1e252e; --line:#2a323d;
+    --txt:#e6ebf2; --muted:#9aa7b6; --accent:#e8b339; --accent2:#4ea1ff;
+    --ok:#3fb968; --warn:#e0a32e; --bad:#e24a4a; --crit:#ff2d2d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.5}
+  .wrap{max-width:1060px;margin:0 auto;padding:16px 16px 80px}
+  h1{font-size:23px;margin:0 0 4px;letter-spacing:-.5px}
+  h1 .sub{color:var(--accent);font-size:14px;font-weight:600}
+  .notice{background:#2a1f0e;border:1px solid #5a4316;color:#f1d99a;
+    font-size:12.5px;border-radius:8px;padding:8px 12px;margin:10px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+  .panel h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .col{flex:1;min-width:220px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input[type=range]{width:100%}
+  .val{color:var(--accent);font-weight:700}
+  button{background:var(--accent);color:#1a1206;border:none;border-radius:8px;
+    padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;transition:filter .15s,transform .1s}
+  button:hover{filter:brightness(1.08)}
+  button:active{transform:translateY(1px)}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button.blue{background:var(--accent2);color:#03152b}
+  button.red{background:var(--bad);color:#fff}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+  .stat .k{font-size:11.5px;color:var(--muted)}
+  .stat .v{font-size:19px;font-weight:800}
+  .bar{height:8px;background:#0c0f13;border-radius:6px;overflow:hidden;margin-top:6px}
+  .bar > i{display:block;height:100%;background:var(--ok);transition:width .25s,background .25s}
+  .control{position:sticky;top:0;z-index:30;background:rgba(13,16,20,.96);backdrop-filter:blur(6px);
+    border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .control .clock{font-size:26px;font-weight:900;font-variant-numeric:tabular-nums;min-width:96px}
+  .control .seg2{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .control .seg2 button{background:transparent;color:var(--muted);border:none;border-radius:0;padding:8px 12px}
+  .control .seg2 button.on{background:var(--accent2);color:#03152b}
+  .control .spacer{flex:1}
+  /* 평면 보드 */
+  .stage{margin-top:6px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;position:relative;
+    padding:12px;background:#0c0f13;border:1px solid var(--line);border-radius:12px}
+  .cell{background:linear-gradient(160deg,#222b35,#161c24);border:1px solid var(--line);border-radius:10px;
+    padding:9px 10px;font-size:12px;position:relative;min-height:84px;cursor:pointer;
+    box-shadow:0 2px 6px rgba(0,0,0,.35);
+    transition:transform .15s,box-shadow .2s,border-color .25s,background .3s}
+  .cell:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(0,0,0,.5);z-index:5}
+  .cell .nm{font-weight:700;font-size:12.5px}
+  .cell .meta{color:var(--muted);font-size:11px;margin-top:2px}
+  .cell .q{height:7px;background:#0c0f13;border-radius:4px;margin-top:6px;overflow:hidden}
+  .cell .q > i{display:block;height:100%;background:var(--accent2);transition:width .25s,background .25s}
+  .cell.ok{border-color:#2c6b44;background:linear-gradient(160deg,#223a2c,#13201a)}
+  .cell.tight{border-color:#8a6a1e;background:linear-gradient(160deg,#352c12,#201a0c)}
+  .cell.short{border-color:#a33;background:linear-gradient(160deg,#4a1a1a,#260f0f);
+    box-shadow:0 0 0 1px rgba(255,70,70,.5),0 0 22px rgba(255,40,40,.45);animation:pulse 1s infinite;z-index:4}
+  .cell .badge{position:absolute;top:6px;right:7px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:20px}
+  .cell.short .badge{background:var(--crit);color:#fff}
+  .cell.tight .badge{background:var(--warn);color:#241400}
+  .cell.ok .badge{background:#1d3a28;color:#7fe0a3}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+  .cell.hot .nm::after{content:" 🔥"}
+  .cell .truck{position:absolute;bottom:5px;left:8px;font-size:10.5px;color:#9fd0ff}
+  .cell .ppl{margin-top:5px;font-size:9px;line-height:1;letter-spacing:1px;color:#5aa469;min-height:11px;word-break:break-all}
+  .cell.tight .ppl{color:#e0a32e}
+  .cell.short .ppl{color:#ff6a6a}
+  #curve{width:100%;display:block;background:#0b0e12;border-radius:8px;border:1px solid var(--line)}
+  .kpibar{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+  .kpibar b{color:var(--txt);font-variant-numeric:tabular-nums}
+  .truckfly{position:absolute;font-size:22px;z-index:20;pointer-events:none;left:0;top:0;
+    transform:translate(-50%,-50%);transition:transform 1.0s cubic-bezier(.3,.7,.3,1),opacity .3s;
+    filter:drop-shadow(0 4px 5px rgba(0,0,0,.6))}
+  .float{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:12px;font-weight:800;
+    color:#ff7a7a;pointer-events:none;animation:floatUp 1.1s ease-out forwards}
+  @keyframes floatUp{0%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-26px)}}
+  .chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .char{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .char .nm{font-weight:800}.char .role{font-size:11px;color:var(--accent)}
+  .char .sk{font-size:11px;color:var(--muted);margin-top:4px}
+  .char .quip{font-size:11.5px;color:#cdd6e0;margin-top:6px;font-style:italic}
+  .log{background:#0b0e12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-size:13px;max-height:170px;overflow:auto}
+  .log div{padding:3px 0;border-bottom:1px dashed #20262e}
+  .log .e-bad{color:#ff9d9d}.log .e-ok{color:#90e7ad}.log .e-warn{color:#ffd98a}
+  .hidden{display:none}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:transparent;color:var(--muted);border:none;border-radius:0;font-weight:700}
+  .seg button.on{background:var(--accent);color:#1a1206}
+  .big{font-size:34px;font-weight:900}
+  .grade{font-size:64px;font-weight:900;line-height:1;display:inline-block;animation:flipIn .9s cubic-bezier(.2,.9,.2,1)}
+  @keyframes flipIn{0%{transform:perspective(600px) rotateX(90deg);opacity:0}
+    60%{transform:perspective(600px) rotateX(-12deg);opacity:1}100%{transform:perspective(600px) rotateX(0)}}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cmp .box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px}
+  footer{position:fixed;bottom:0;left:0;right:0;background:#0b0e12;border-top:1px solid var(--line);
+    font-size:11px;color:var(--muted);padding:7px 14px;text-align:center}
+  .kicker{font-size:12px;color:var(--muted);margin:2px 0 0}
+  .lesson{background:#10221a;border:1px solid #285a3c;border-radius:10px;padding:12px;margin-top:10px;font-size:13.5px}
+  .epi{background:#1a1410;border:1px solid #5a4316;border-radius:10px;padding:12px;margin-top:10px;font-size:13px;color:#f1d99a}
+  .help{font-size:11.5px;color:var(--muted);margin-top:4px}
+  /* 캐주얼 인트로 타이틀 */
+  #screen-intro{text-align:center;padding:18px 10px 10px}
+  .titlecard .kor{font-size:14px;color:var(--accent);font-weight:800;letter-spacing:.5px}
+  .titlecard .big2{font-size:clamp(34px,8vw,56px);font-weight:900;letter-spacing:-1.5px;line-height:1.04;margin:8px 0 4px}
+  .titlecard .big2 b{color:var(--accent)}
+  .bubble{display:inline-block;background:#fff;color:#141414;border-radius:12px;padding:6px 13px;
+    font-size:13px;font-weight:700;position:relative;margin:14px 0 4px;animation:pop .5s ease}
+  @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+  .bubble:after{content:"";position:absolute;bottom:-7px;left:26px;border:7px solid transparent;border-top-color:#fff;border-bottom:0}
+  .scene{font-size:34px;margin:6px 0 14px;letter-spacing:8px;user-select:none}
+  .scene span{display:inline-block;animation:bob 1.5s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-8px)}}
+  .premise{max-width:540px;margin:14px auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:18px 20px;text-align:left;font-size:14.5px;line-height:1.8}
+  .premise b{color:var(--accent)}
+  .bigstart{font-size:18px;padding:15px 40px;border-radius:32px;margin-top:6px;
+    box-shadow:0 8px 22px rgba(232,179,57,.3);animation:beat 1.8s ease-in-out infinite}
+  @keyframes beat{50%{transform:scale(1.04)}}
+  .feed{display:flex;flex-direction:column;gap:8px}
+  .post{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;animation:slideIn .35s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .post .top{display:flex;align-items:center;gap:8px}
+  .post .av{width:28px;height:28px;border-radius:50%;flex:0 0 28px;display:flex;align-items:center;
+    justify-content:center;font-size:13px;font-weight:800;color:#fff}
+  .post .hd{font-size:12.5px;font-weight:700}
+  .post .hd small{color:var(--muted);font-weight:400}
+  .post .plat{margin-left:auto;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 7px}
+  .post .body{font-size:13px;margin:7px 0 6px;white-space:pre-wrap}
+  .post .react{display:flex;gap:14px;font-size:11px;color:var(--muted)}
+  .post .react b{color:#cdd6e0}
+  .post.threads .plat{color:#fff;border-color:#444}
+  .post.insta .plat{color:#ff7eb3;border-color:#5a2740}
+  .post.comm .plat{color:#7fb3ff;border-color:#26415a}
+  .post.news{border-color:#5a2626;background:#211314}
+  .post.news .plat{color:#ff6a6a;border-color:#5a2626}
+  .post .verified{color:#4ea1ff;font-size:11px}
+  .trend{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;
+    padding:8px 12px;border-radius:10px;margin-bottom:10px;border:1px solid var(--line);background:var(--panel2)}
+  .trend.live{border-color:#7a2222;background:#2a1414;color:#ff9d9d}
+  .trend .dot{width:9px;height:9px;border-radius:50%;background:#3fb968}
+  .trend.live .dot{background:#ff2d2d;animation:blink .8s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .float.good{color:#7fe0a3}
+  .toast{position:fixed;top:64px;left:50%;z-index:60;background:#16321f;border:1px solid #2c6b44;
+    color:#bff0cf;font-weight:800;padding:9px 18px;border-radius:24px;font-size:15px;
+    box-shadow:0 8px 22px rgba(0,0,0,.5);pointer-events:none;animation:toastIn 1.7s ease forwards}
+  @keyframes toastIn{0%{opacity:0;transform:translate(-50%,-10px)}12%{opacity:1;transform:translate(-50%,0)}
+    78%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+  /* 카톡 스타일 단톡방 */
+  .chat{background:#7c93a8;background-image:linear-gradient(180deg,#8aa0b4,#7589a0);
+    border:1px solid #2a323d;border-radius:12px;padding:12px;max-height:340px;overflow:auto;
+    display:flex;flex-direction:column;gap:9px}
+  .chat .sys{align-self:center;background:rgba(0,0,0,.28);color:#eef2f6;font-size:11px;
+    padding:3px 12px;border-radius:20px}
+  .chat .msg{display:flex;gap:8px;max-width:82%}
+  .chat .msg .av{width:32px;height:32px;border-radius:11px;flex:0 0 32px;display:flex;
+    align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:13px}
+  .chat .msg .col{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .chat .msg .who{font-size:11.5px;color:#22303d}
+  .chat .msg .bub{background:#fff;color:#1a1a1a;font-size:13px;padding:8px 11px;
+    border-radius:3px 14px 14px 14px;box-shadow:0 1px 1px rgba(0,0,0,.15);word-break:break-word}
+  .chat .msg .tm{font-size:10px;color:#2a3a47;align-self:flex-end;margin:0 2px}
+  .chat .msg.mine{align-self:flex-end;flex-direction:row-reverse}
+  .chat .msg.mine .bub{background:#fae64d;border-radius:14px 3px 14px 14px}
+  .chat .msg.mine .who{display:none}
+  .chat .row2{display:flex;align-items:flex-end;gap:5px}
+  .chat .msg.mine .row2{flex-direction:row-reverse}
+  /* ===== 모바일 ===== */
+  @media (max-width:600px){
+    .wrap{padding:12px 10px 120px}
+    h1{font-size:19px}
+    .panel{padding:13px;border-radius:11px}
+    .grid{grid-template-columns:repeat(2,1fr);gap:8px}
+    .cell{min-height:78px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .cmp{grid-template-columns:1fr}
+    .seg{display:flex;flex-wrap:wrap;width:100%}
+    .seg button{flex:1 1 30%;padding:9px 6px;font-size:12.5px}
+    #modeSeg button{flex:1 1 45%}
+    .row{flex-direction:column}
+    .col{min-width:0;width:100%}
+    /* 컨트롤 바: 시계+속도 한 줄, 액션은 꽉 찬 버튼으로 */
+    .control{gap:6px;padding:8px 10px}
+    .control .clock{font-size:21px;min-width:74px}
+    .control .spacer{display:none}
+    .control #autoFillBtn,.control #hqBtn{flex:1 1 47%;text-align:center;font-size:12.5px;padding:10px 6px}
+    .control #quitBtn{flex:1 1 100%;font-size:12.5px}
+    .control #playBtn{flex:1 1 auto}
+    button{padding:11px 14px}
+    .bigstart{width:100%}
+    .chat{max-height:280px}
+    .chat .msg{max-width:92%}
+    footer{font-size:10px;padding:6px 10px}
+  }
+  @media (max-width:380px){
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .stat .v{font-size:17px}
+    .cell .meta{font-size:10.5px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="apphead">
+    <h1>선관위 시뮬레이션 2026 <span class="sub">— 투표용지 대란</span></h1>
+    <p class="kicker">당신은 <b>현장 선거관리 공무원</b>입니다. 인쇄량은 이미 위에서 정했고요. <b>받은 용지로</b> 06~18시를 버텨야 합니다. 과연 막을 수 있을까요?</p>
+    <div class="notice">⚠️ 교육용 풍자 시뮬레이션입니다. <b>등장인물은 전원 가명(허구)</b>이고 수치는 <b>예시 가정</b>이에요. 실제 통계가 아닙니다.</div>
+  </div>
+
+  <!-- 인트로 타이틀 -->
+  <section id="screen-intro">
+    <div class="titlecard">
+      <div class="kor">2026 · 투표용지 편</div>
+      <div class="big2">선관위 <b>시뮬레이션</b></div>
+      <div class="bubble">어… 용지가 없다고요?</div>
+      <div class="scene">
+        <span style="animation-delay:0s">🧍</span><span style="animation-delay:.12s">🧍</span><span style="animation-delay:.24s">🧍</span><span style="animation-delay:.36s">🗳️</span><span style="animation-delay:.48s">🧍</span><span style="animation-delay:.6s">🧍</span>
+      </div>
+      <div class="premise">
+        📋 당신은 투표소를 지키는 <b>현장 공무원</b>이에요.<br>
+        그런데 위에서 내려온 용지가 <b>선거인 수의 절반(50%)</b>뿐입니다. 트럭도 몇 대 안 되고, 사람은 계속 밀려들고요.<br><br>
+        이걸로 저녁 6시까지 버텨야 하는데… 솔직히 <b>다 막기는 어렵습니다.</b>
+      </div>
+      <button class="bigstart" id="introBtn">▶ 출근하기</button>
+      <p class="kicker" style="margin-top:14px">교육용 풍자 · 인물 전원 가명 · 수치는 예시 가정</p>
+    </div>
+  </section>
+
+  <!-- 전략 -->
+  <section id="screen-strategy" class="hidden">
+    <div class="panel">
+      <h2>📊 실제 2026 — 팩트체크</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">전국 투표소</div><div class="v">14,288<span style="font-size:12px">곳</span></div></div>
+        <div class="stat"><div class="k">추가 용지 송부</div><div class="v" style="color:var(--warn)">67<span style="font-size:12px">곳</span></div></div>
+        <div class="stat"><div class="k">실제 부족 발생</div><div class="v" style="color:var(--bad)">50<span style="font-size:12px">곳</span></div></div>
+        <div class="stat"><div class="k">투표 중단</div><div class="v" style="color:var(--crit)">22<span style="font-size:12px">곳</span></div></div>
+      </div>
+      <p class="help" style="margin-top:10px">🖨️ <b>본투표 용지는 선거인 수의 50% 정도만 찍습니다.</b>
+        사전투표분이랑 안 올 사람을 빼고 아껴 찍는 관행이에요. 그런데 일부 동네는 실제 투표율이 이 <b>50%를 넘겨버리면서</b> 용지가 동났습니다.</p>
+      <div class="epi" id="estBox"></div>
+    </div>
+
+    <div class="panel">
+      <h2>① 작전 회의 — 난이도</h2>
+      <div class="seg" id="diffSeg">
+        <button data-d="easy">쉬움</button>
+        <button data-d="normal" class="on">보통</button>
+        <button data-d="crisis">대란(2026 재현)</button>
+      </div>
+      <p class="help" id="diffDesc"></p>
+    </div>
+
+    <div class="panel">
+      <h2>② 실무진 (전원 가명)</h2>
+      <div class="chars" id="charBox"></div>
+    </div>
+
+    <div class="panel">
+      <h2 id="briefTitle">③ 브리핑 — 당신이 받은 패</h2>
+      <div class="seg" id="modeSeg" style="margin-bottom:12px">
+        <button data-m="real" class="on">실제 버전 (상부값 고정)</button>
+        <button data-m="custom">커스텀 버전 (직접 조정)</button>
+      </div>
+      <p class="help" id="modeDesc" style="margin:-6px 0 10px"></p>
+      <div class="row">
+        <div class="col">
+          <label><span id="prTag">상부 배정</span> <b>인쇄율</b> (선거인 수 대비): <span class="val" id="prLbl">50%</span></label>
+          <input type="range" id="printRatio" min="40" max="80" value="50" step="1" disabled>
+          <p class="help" id="prHelp">🔒 <b>당신이 정한 게 아니다.</b> 상부가 선거인 수의 절반만 찍어 내려보냈다. 당일 실투표율이 이 선을 넘는 투표소부터 용지가 떨어진다.</p>
+          <label><span id="rsTag">배정된</span> <b>예비 비축</b> (중앙 보관): <span class="val" id="rsLbl">5%</span></label>
+          <input type="range" id="reserve" min="0" max="25" value="5" step="1" disabled>
+          <p class="help">🔒 긴급 송부용 여유분도 이만큼만 받았어요. <b>트럭은 몇 대 안 되고, 배송도 느립니다.</b></p>
+          <label style="margin-top:12px">🚚 <span id="fleetTag">배정</span> <b>트럭 대수</b>: <span class="val" id="fleetLbl">-</span></label>
+          <input type="range" id="fleet" min="1" max="8" value="2" step="1" disabled>
+          <p class="help">트럭이 부족해서 <b>여러 곳을 한꺼번에 못 메웁니다.</b> 중앙물류 상차도 줄을 서서, 요청이 몰리면 순서대로 나가요.</p>
+        </div>
+        <div class="col">
+          <div class="stats">
+            <div class="stat"><div class="k">총 선거인(예시)</div><div class="v" id="sVoters">-</div></div>
+            <div class="stat"><div class="k">받은 용지 총량</div><div class="v" id="sPrint">-</div></div>
+            <div class="stat"><div class="k">상부 예산 사용 / 한도</div><div class="v" id="sBudget">-</div></div>
+            <div class="stat"><div class="k">남은 예산</div><div class="v" id="sBudgetFree">-</div></div>
+          </div>
+          <p class="help" id="budgetWarn"></p>
+          <p class="help" id="forecastHint" style="color:var(--accent2)"></p>
+          <button class="ghost" id="prePosBtn" style="margin-top:10px;width:100%">🎯 예측 핫스팟에 비축 사전배치: OFF</button>
+          <p class="help">연소현 예측을 믿고 송파·중랑에 비축을 미리 깔아둡니다(트럭 없이 바로 보유). 켜면 중앙 비축은 거의 비어요.</p>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <button id="startBtn">투표일 개시 ▶</button>
+        <button class="ghost" id="reseedBtn">다른 날씨로(시드 변경)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 게임 -->
+  <section id="screen-game" class="hidden">
+    <div class="control">
+      <div class="clock" id="clock">06:00</div>
+      <button id="playBtn">⏸ 일시정지</button>
+      <div class="seg2" id="speedSeg">
+        <button data-s="1" class="on">1x</button>
+        <button data-s="2">2x</button>
+        <button data-s="3">3x</button>
+      </div>
+      <button class="red" id="autoFillBtn">🚚 부족지 일괄 긴급송부</button>
+      <button class="ghost" id="hqBtn">📮 상부에 추가 용지 요청</button>
+      <div class="spacer"></div>
+      <button class="ghost" id="quitBtn">결산 보기</button>
+    </div>
+
+    <div class="panel">
+      <div class="stats">
+        <div class="stat"><div class="k">신뢰도(민심)</div><div class="v" id="gTrust">100</div>
+          <div class="bar"><i id="trustBar" style="width:100%"></i></div></div>
+        <div class="stat"><div class="k">남은 예비 비축</div><div class="v" id="gReserve">-</div></div>
+        <div class="stat"><div class="k">부족 투표소</div><div class="v" id="gShort" style="color:var(--bad)">0</div></div>
+        <div class="stat"><div class="k">발길 돌린 시민</div><div class="v" id="gLost" style="color:var(--crit)">0</div></div>
+        <div class="stat"><div class="k">가용 트럭</div><div class="v" id="gTrucks">-</div></div>
+        <div class="stat"><div class="k">투표 완료</div><div class="v" id="gServed">0</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📈 실시간 수요 곡선 <span class="kicker" style="margin-left:8px">하루 유권자 도착 흐름 · 빨간 선이 '지금'</span></h2>
+      <canvas id="curve" height="92"></canvas>
+      <div class="kpibar" id="curveKpi"></div>
+    </div>
+
+    <div class="panel">
+      <h2>💬 현장 단톡방 <span class="kicker" style="margin-left:8px">'선관위 비상연락' · 실무진 전원(가명)</span></h2>
+      <div class="chat" id="chat"></div>
+    </div>
+
+    <div class="panel">
+      <h2>투표구 현황
+        <span class="kicker" style="margin-left:8px">🔥=핫스팟 · 빨강=용지부족 · 클릭=긴급송부 요청 · Space=정지</span>
+      </h2>
+      <div class="stage" id="stage"><div class="grid" id="mapGrid"></div></div>
+    </div>
+
+    <div class="panel">
+      <h2>📱 실시간 반응 <span class="kicker" style="margin-left:8px">커뮤니티 · 쓰레드 · 인스타 · 속보 (전원 가상 계정)</span></h2>
+      <div class="trend" id="feedTrend"><span class="dot"></span><span id="feedTrendTxt">평온한 투표 분위기</span></div>
+      <div class="feed" id="feed"></div>
+    </div>
+
+    <div class="panel">
+      <h2>상황 일지</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="screen-result" class="hidden">
+    <div class="panel" style="text-align:center">
+      <div class="grade" id="rGrade">B</div>
+      <div class="big" id="rScore">0점</div>
+      <p class="kicker" id="rVerdict"></p>
+    </div>
+    <div class="panel">
+      <h2>인쇄 배정만 바꿔 보면 (현장 조건은 그대로)</h2>
+      <div class="cmp">
+        <div class="box"><div class="k" id="rMineHd" style="color:var(--bad)">당신</div><div id="rMine"></div></div>
+        <div class="box"><div class="k" id="rRealHd" style="color:var(--ok)">상부가 더 배정했다면</div><div id="rReal"></div></div>
+      </div>
+      <div class="lesson" id="rLesson"></div>
+      <div class="epi" id="rEpi"></div>
+    </div>
+    <div class="panel">
+      <h2>📱 선거 다음날 — 커뮤니티 반응 (전원 가상 계정)</h2>
+      <div class="feed" id="feedResult"></div>
+    </div>
+    <div class="panel">
+      <button id="againBtn">다시 도전</button>
+      <button class="blue" id="instaBtn">📸 인스타 결과카드 저장</button>
+      <button class="ghost" id="shareBtn">결과 문구 복사</button>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  교육용 풍자 시뮬레이션 · 인물 전원 가명 · 수치는 예시 가정 |
+  배경: 2026.6.3 지방선거 본투표 일부 투표소 용지 부족, 6.5 선관위 67개 투표소 추가 송부 설명(언론 보도)
+</footer>
+
+<script>
+"use strict";
+(function(){
+/* ===== 시드 PRNG ===== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let SEED=20260603, rng=mulberry32(SEED);
+
+/* ===== 설정 ===== */
+const DAY_START=360, DAY_END=1080, BUCKET=10, NB=(DAY_END-DAY_START)/BUCKET; // 06:00~18:00
+const TICK_MS=350, COST_PER_SHEET=80;
+// exp = "본투표 실제투표자 / 선거인 수" 평균 (사전투표분·미투표 제외 후의 당일 투표 비율)
+// 실제 관행: 본투표 용지는 선거인 수의 50% 기준으로 인쇄 → exp가 인쇄율(50%)을 넘기면 부족 발생
+const DIFF={
+  easy:   {name:"쉬움", vol:0.02, bias:0.00, budgetMul:1.6, minPerTick:3, delay:30, loss:0.012, eve:1.3,
+           pr:60, rs:6, fleet:5, desc:"상부가 60% 배정에 트럭도 5대, 배송도 빨라요. 손발만 맞으면 막아냅니다. 연습용이에요."},
+  normal: {name:"보통", vol:0.03, bias:0.04, budgetMul:1.35,minPerTick:3, delay:55, loss:0.022, eve:1.7,
+           pr:54, rs:3, fleet:3, desc:"54% 배정에 트럭 3대. 송파부터 흔들리고, 트럭이 모자라 다 못 갑니다. 진짜는 여기부터예요."},
+  crisis: {name:"대란", vol:0.045,bias:0.07, budgetMul:1.25,minPerTick:4, delay:85, loss:0.035, eve:2.2,
+           pr:50, rs:1, fleet:2, desc:"2026 그대로예요. 50%만 내려왔고 트럭은 2대. 저녁이면 한꺼번에 몰립니다. 뭘 해도 다는 못 막아요."}
+};
+let diff="normal", prePos=false, mode="real"; // mode: real(상부값 고정) | custom(직접 조정)
+
+/* 실제 지명(보도 사실 범위), 인물만 가명. exp=당일 본투표율(선거인수 대비) */
+const DISTRICTS=[
+  ["송파 가",28000,0.55,2.0,true],["송파 나",26500,0.53,1.9,true],["송파 다",24000,0.52,1.8,true],
+  ["강남 가",25000,0.43,1.4,false],["강남 나",23000,0.42,1.3,false],
+  ["강동 가",21000,0.48,1.2,false],["강동 나",20000,0.45,1.1,false],
+  ["노원 가",22000,0.49,1.1,false],["노원 나",21500,0.47,1.0,false],
+  ["은평 가",19000,0.45,1.0,false],["관악 가",20500,0.44,1.2,false],
+  ["마포 가",18000,0.44,1.0,false],["성북 가",17500,0.47,1.0,false],
+  ["동작 가",16500,0.45,1.0,false],["광진 가",16000,0.43,0.9,false],["중랑 가",15500,0.50,1.6,false]
+];
+const CHARS=[
+  {nm:"도윤기",role:"선거관리 총괄",stat:"응변 78",quip:"\"평균 안쪽이라 괜찮을 겁니다.\""},
+  {nm:"마준상",role:"물류·용지 총책",stat:"행정 85",quip:"\"재고는 정확해요. 비축요? 그건 좀 낭비라…\""},
+  {nm:"연소현",role:"수요예측 분석관",stat:"예측 90",quip:"\"송파 위험해요. 제가 분명히 말씀드렸어요.\""},
+  {nm:"하경표",role:"핫스팟 현장지휘",stat:"통솔 88",quip:"\"줄이 200m예요. 용지 좀 빨리요!\""},
+  {nm:"서가람",role:"언론·공보 대응",stat:"응변 82",quip:"\"사과문 초안이요? 늘 들고 다닙니다…\""},
+  {nm:"윤하란",role:"감사·청렴 감독",stat:"청렴 91",quip:"\"거봐요. 그러게 말씀드렸잖아요.\""}
+];
+
+/* ===== 유틸 ===== */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=n=>Math.round(n).toLocaleString("ko-KR");
+const $=id=>document.getElementById(id);
+const hhmm=min=>{const h=Math.floor(min/60),m=Math.floor(min%60);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");};
+function demandWeight(t,eve){
+  const morning=1.0*Math.exp(-Math.pow((t-540)/95,2));
+  const evening=eve*Math.exp(-Math.pow((t-1015)/65,2));
+  const lunch =0.5*Math.exp(-Math.pow((t-755)/55,2));
+  return Math.max(0.05,0.55+morning+evening-lunch);
+}
+const printRatioEl=$("printRatio"), reserveEl=$("reserve"), fleetEl=$("fleet");
+function effParams(){
+  const d=DIFF[diff];
+  if(mode==="custom") return {pr:(+printRatioEl.value)/100, rs:(+reserveEl.value)/100, fleet:+fleetEl.value, delay:d.delay};
+  return {pr:d.pr/100, rs:d.rs/100, fleet:d.fleet, delay:d.delay};
+}
+
+/* ===== 상태 ===== */
+let S=null, timer=null, narrateMark={};
+
+function buildState(){
+  rng=mulberry32(SEED);
+  const d=DIFF[diff], P=effParams(), pr=P.pr, rs=P.rs;
+  const loadTime=Math.max(6,Math.round(d.delay*0.22)); // 중앙물류 상차 병목(분)
+  let totalVoters=0;
+  const cells=DISTRICTS.map(([name,voters,exp,volMul,hot])=>{
+    totalVoters+=voters;
+    const actTurnout=clamp(exp+d.bias+(rng()-0.5)*2*(d.vol*volMul),0.2,0.97);
+    const actualVoters=Math.round(voters*actTurnout);
+    const printed=Math.round(voters*pr);
+    const raw=[];let sum=0;
+    for(let b=0;b<NB;b++){
+      const t=DAY_START+b*BUCKET+BUCKET/2;
+      const w=demandWeight(t,d.eve)*(0.7+rng()*0.6)*(hot?1.15:1);
+      raw.push(w);sum+=w;
+    }
+    const arr=raw.map(w=>actualVoters*w/sum);
+    return {name,voters,hot,printed,actualVoters,actTurnout,arr,
+      arrived:0,served:0,left:0,topup:0,status:"ok",flash:0,resupplied:false};
+  });
+  const printTotal=cells.reduce((a,c)=>a+c.printed,0);
+  const reservePool=Math.round(totalVoters*rs);
+  let reserveLeft=reservePool;
+  if(prePos){ // 연소현 예측대로 핫스팟에 미리 깔기(트럭 없이 즉시 보유)
+    const hot=cells.filter(c=>c.hot||c.name.indexOf("중랑")===0);
+    const per=Math.floor(reservePool*0.8/Math.max(1,hot.length));
+    hot.forEach(c=>{ c.topup+=per; reserveLeft-=per; c.prepos=true; });
+  }
+  return {d,cells,totalVoters,printTotal,reservePool,reserveLeft,fleet:P.fleet,busy:[],
+    loadTime,depotReadyAt:DAY_START,queue:[],chatIdx:0,
+    hqPending:null,hqCount:0,hqCooldownUntil:0,
+    trust:100,simMin:DAY_START,lastBucket:-1,speed:2,running:true,
+    pending:[],shortCount:0,totalLost:0,totalServed:0,resupplyStations:0,apologized:false,done:false};
+}
+
+/* ===== 전략 화면 ===== */
+function applyModeUI(){
+  const custom=mode==="custom";
+  printRatioEl.disabled=reserveEl.disabled=fleetEl.disabled=!custom;
+  $("modeSeg").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.m===mode));
+  $("briefTitle").textContent= custom ? "③ 브리핑 — 직접 설계(샌드박스)" : "③ 브리핑 — 당신이 받은 패 (조정 불가)";
+  $("modeDesc").innerHTML = custom
+    ? "🧪 <b>커스텀:</b> 인쇄율·비축·트럭을 직접 만져 보면서 \"이만큼만 줬어도 막혔다\"를 실험해 봅니다."
+    : "🔒 <b>실제:</b> 위에서 내려준 값 그대로예요. 현장 공무원인 당신은 인쇄량을 바꿀 수 없습니다.";
+  $("prTag").textContent=custom?"내가 정한":"상부 배정";
+  $("rsTag").textContent=custom?"내가 정한":"배정된";
+  $("fleetTag").textContent=custom?"내가 정한":"배정";
+  $("prHelp").innerHTML = custom
+    ? "당일 실투표율이 이 선을 넘는 투표소부터 용지가 동납니다. 실제 2026 기준은 약 50%예요."
+    : "🔒 <b>당신이 정한 게 아니에요.</b> 위에서 선거인 수의 절반만 찍어 내려보냈습니다. 당일 실투표율이 이 선을 넘는 투표소부터 용지가 동나요.";
+}
+function refreshStrategy(){
+  const d=DIFF[diff], P=effParams();
+  $("diffDesc").textContent=d.desc;
+  if(mode==="real"){ printRatioEl.value=d.pr; reserveEl.value=d.rs; fleetEl.value=d.fleet; }
+  const pr=P.pr, rs=P.rs, fleet=P.fleet;
+  $("prLbl").textContent=Math.round(pr*100)+"%";
+  $("rsLbl").textContent=Math.round(rs*100)+"%";
+  $("fleetLbl").textContent=fleet+"대 · 상차 약 "+Math.max(6,Math.round(d.delay*0.22))+"분 · 배송 약 "+d.delay+"분";
+  const totalVoters=DISTRICTS.reduce((a,r)=>a+r[1],0);
+  const printTotal=DISTRICTS.reduce((a,r)=>a+Math.round(r[1]*pr),0);
+  const reservePool=Math.round(totalVoters*rs);
+  const used=(printTotal+reservePool)*COST_PER_SHEET;
+  const budget=Math.round(totalVoters*COST_PER_SHEET*d.budgetMul);
+  $("sVoters").textContent=fmt(totalVoters);
+  $("sPrint").textContent=fmt(printTotal+reservePool);
+  $("sBudget").textContent=fmt(used/10000)+" / "+fmt(budget/10000)+"만";
+  const free=budget-used;
+  $("sBudgetFree").textContent=(free>=0?"+":"")+fmt(free/10000)+"만";
+  $("sBudgetFree").style.color=free>=0?"var(--ok)":"var(--bad)";
+  if(mode==="real"){
+    $("budgetWarn").innerHTML="💸 예산은 <b>"+fmt(free/10000)+"만원이나 남는데도</b> 선거인 수의 "+Math.round(pr*100)+"%만 배정했어요 — 돈이 아니라 결정의 문제죠.";
+  }else{
+    $("budgetWarn").innerHTML=(free<0?"⚠️ 예산을 넘었어요. 조금 줄여 주세요.":"남는 예산 <b>"+fmt(free/10000)+"만원</b>. 인쇄율을 더 올려도 한도 안이에요.");
+  }
+  $("budgetWarn").style.color=free<0?"var(--bad)":"var(--accent)";
+  $("forecastHint").textContent="🔮 연소현: \"송파 세 곳이 변동성 최고치예요. 저녁 폭주 때 거기부터 무너집니다. 비축 더 달라니까…\"";
+  $("startBtn").disabled=(mode==="custom"&&free<0);
+}
+function renderChars(){
+  $("charBox").innerHTML=CHARS.map(c=>`<div class="char"><div class="nm">${c.nm}</div>
+    <div class="role">${c.role}</div><div class="sk">${c.stat}</div>
+    <div class="quip">${c.quip}</div></div>`).join("");
+}
+
+/* ===== 게임 루프 ===== */
+function startGame(){
+  S=buildState(); S.speed=1; narrateMark={};
+  S.natlArr=[]; for(let b=0;b<NB;b++){ let s=0; S.cells.forEach(c=>s+=c.arr[b]); S.natlArr.push(s); }
+  S.natlMax=Math.max.apply(null,S.natlArr)||1;
+  S.chatSeed=(SEED>>>0)%9973; S.nextAmbient=DAY_START+95; S._rot={};
+  S.combo=0; S.feedCur=0; S.nextFeed=DAY_START+20;
+  show("game"); setSpeedUI(1); setPlayUI(true);
+  $("chat").innerHTML=""; chatSys(`'선관위 비상연락' 단톡방 — 실무진 ${CHARS.length}명`);
+  $("feed").innerHTML=""; streamFeed(); streamFeed();
+  log(`본투표 시작 · 06:00 · [${S.d.name}] 용지 ${fmt(S.printTotal)} · 비축 ${fmt(S.reservePool)} · 트럭 ${S.fleet}대 · 배송 ~${S.d.delay}분`,"warn");
+  if(S.reservePool===0){ log("⚠️ 예비 비축 0 · 부족 시 대응 불가","bad"); chat("마준상","비축이 0입니다. 부족 나면 손도 못 써요…"); }
+  if(prePos) chat("연소현","핫스팟에 미리 깔아뒀어요. 그래도 50%로는 빠듯합니다.");
+  render(); updateTrend(); chatTimeline(); startTimer();
+}
+function startTimer(){ stopTimer(); timer=setInterval(tick,TICK_MS); }
+function stopTimer(){ if(timer){clearInterval(timer);timer=null;} }
+
+function tick(){
+  if(!S||!S.running||S.done) return;
+  const d=S.d, step=d.minPerTick*S.speed;
+  S.simMin=Math.min(DAY_END,S.simMin+step);
+
+  const curBucket=Math.min(NB-1,Math.floor((S.simMin-DAY_START)/BUCKET));
+  while(S.lastBucket<curBucket){ S.lastBucket++; S.cells.forEach(c=>{ c.arrived+=c.arr[S.lastBucket]; }); }
+
+  S.pending=S.pending.filter(p=>{
+    if(S.simMin>=p.at){ const c=S.cells[p.i];
+      const wasShort=(c.arrived-c.left) > (c.printed+c.topup);
+      c.topup+=p.amt; c.inTransit=false;
+      log(`✅ ${c.name} 용지 ${fmt(p.amt)}장 도착 · 배부 시작`,"ok");
+      chat("하경표", pickRot(POOL.arrive,"arr").replace("${n}",c.name));
+      if(wasShort){ c.flashGood=1; S.combo=(S.combo||0)+1;
+        toast(S.combo>=2?`🎉 ${S.combo}연속 방어!`:"👍 막았다!"); }
+      return false; }
+    return true;
+  });
+  S.busy=S.busy.filter(t=>t>S.simMin); // 돌아온 트럭 반납
+  depotStep(); // 중앙물류 대기열 처리(상차 병목)
+  resolveHQ(); // 상부 추가 요청 응답(대개 반려)
+
+  let lostThis=0, shortN=0;
+  S.cells.forEach(c=>{
+    const cap=c.printed+c.topup, eff=c.arrived-c.left;
+    c.served=Math.min(eff,cap);
+    const queue=Math.max(0,eff-cap);
+    if(queue>0){ shortN++; const leave=queue*d.loss*step; c.left+=leave; lostThis+=leave; c.flash=1;
+      if(c.status!=="short") onShortStart(c); c.status="short"; }
+    else if(eff>=cap*0.9) c.status="tight"; else c.status="ok";
+  });
+  S.shortCount=shortN; S.totalLost+=lostThis;
+  S.totalServed=S.cells.reduce((a,c)=>a+c.served,0);
+  if(lostThis>0) S.trust=clamp(S.trust-(lostThis*0.012+shortN*0.04*step/5),0,100);
+
+  render(); chatTimeline(); maybeNarrate(); maybeAmbient();
+
+  if(S.trust<=0){ log("💥 신뢰도 붕괴 · 현장 통제 불능","bad"); finish(); return; }
+  if(S.simMin>=DAY_END){ log("🔔 18:00 투표 마감","warn"); finish(); return; }
+  if(S.simMin>=S.nextFeed){ streamFeed(); S.nextFeed=S.simMin+(tierOf()==="crisis"?22:tierOf()==="shortage"?30:48); }
+}
+function onShortStart(c){
+  if(narrateMark["short_"+c.name]) return; narrateMark["short_"+c.name]=1;
+  chat("하경표", pickRot(POOL.shortField,"sf").replace("${n}",c.name));
+  if(c.hot) chat("연소현", pickRot(POOL.shortFore,"sfo").replace("${n}",c.name));
+  S.combo=0; // 무너지면 콤보 리셋
+  feedReact(c.name); // 즉시 현장 제보 글
+}
+function maybeNarrate(){
+  const t=S.simMin;
+  const fireC=(k,cond,who,msg)=>{ if(!narrateMark[k]&&cond){narrateMark[k]=1;chat(who,msg);} };
+  // 신뢰도·상황별 시나리오 분기
+  fireC("t75", S.trust<75 && S.trust>=55, "서가람","분위기가 슬슬 안 좋아져요. 댓글이 험합니다.");
+  fireC("t40", S.trust<40, "도윤기","이거… 수습이 되는 겁니까. 어떡하죠.");
+  fireC("safeEve", t>=1000 && S.shortCount===0 && S.totalLost<50, "하경표","어, 저녁인데 아직 버텨요! 오늘 다행히 잘 굴러가네요.");
+  fireC("hqSpam", S.hqCount>=3, "윤하란","추가 요청만 세 번째예요. 전부 반려됐고요. 기록 남깁니다.");
+  if(S.shortCount>=3 && !narrateMark.mass){narrateMark.mass=1;
+    for(let k=0;k<3;k++){ const m=pickRot(MASS,"mass"); chat(m[0],m[1]); } }
+  if(S.shortCount>=6 && !narrateMark.mass6){narrateMark.mass6=1;
+    const m=pickRot(MASS,"mass"); chat(m[0],m[1]); }
+  // 밤 사과 회견(실제 재현)
+  if(!S.apologized && t>=1020 && (S.trust<60 || S.totalLost>1500)){
+    S.apologized=true;
+    chat("서가람","총괄님, 오늘 밤 사과 회견 준비하겠습니다.");
+    chat("도윤기","…그래요. 준비합시다.");
+    log("도윤기(회견): \"준비와 대처가 미흡했습니다. 송구합니다.\" — 하지만 돌아선 시민은 다시 오지 않습니다.","bad");
+  }
+}
+
+/* ===== 상부에 추가 용지 요청 (대개 반려) ===== */
+function requestHQ(){
+  if(!S||S.done) return;
+  if(S.hqPending){ log("상부 회신 대기 중","warn"); chat("나(당직)","요청한 거 답 언제 오나요…",true); return; }
+  if(S.simMin<S.hqCooldownUntil){ log("방금 요청함 · 잠시 후 다시 가능","warn"); return; }
+  S.hqCount++; S.hqPending={at:S.simMin+90,n:S.hqCount}; S.hqCooldownUntil=S.simMin+30;
+  log(`📮 상부 추가 용지 요청 전송 · 접수 #${S.hqCount}`,"warn");
+  chat("나(당직)","상부에 긴급 추가 용지 요청 올립니다. 제발 좀 풀어주세요…",true);
+  chat("연소현","저도 어제 올렸다가 반려였어요. 그래도 또 해봐야죠.");
+  render();
+}
+function resolveHQ(){
+  if(!S.hqPending || S.simMin<S.hqPending.at) return;
+  const n=S.hqPending.n; S.hqPending=null;
+  if(n%3===0){ // 세 번에 한 번만 소량 승인
+    const amt=Math.round(S.totalVoters*0.006);
+    S.reserveLeft+=amt;
+    log(`✅ 상부 특별 승인 — 추가 용지 ${fmt(amt)}장 배정.`,"ok");
+    chat("마준상",`어, 이번엔 특별 승인 떨어졌습니다. 소량이지만 비축 +${fmt(amt)}장이요.`);
+    chat("하경표","그거라도 어디예요. 바로 돌리겠습니다.");
+  }else{
+    log(`🚫 상부, 추가 요청 반려 — "규정상 불가"`,"bad");
+    const r1=pickRot(REJECT,"rj"); chat(r1[0],r1[1]);
+    const r2=pickRot(REJECT,"rj"); if(r2[1]!==r1[1]) chat(r2[0],r2[1]);
+    S.trust=clamp(S.trust-1,0,100);
+  }
+  render();
+}
+
+/* ===== 긴급 송부: 요청 → 중앙물류 대기열 → 순차 출발 ===== */
+function availTrucks(){ return S.fleet - S.busy.filter(t=>t>S.simMin).length; }
+function requestSupply(i){
+  if(!S||S.done) return;
+  const c=S.cells[i], cap=c.printed+c.topup;
+  const need=Math.ceil((c.arrived-c.left)-cap+c.actualVoters*0.05);
+  if(need<=0){ log(`${c.name} · 아직 여유 있음`,"warn"); return; }
+  if(c.requested||c.inTransit){ log(`${c.name} · 이미 요청됨(처리 중)`,"warn"); return; }
+  if(S.reserveLeft<=0){ log(`🚫 중앙 비축 소진 · 보낼 용지 없음`,"bad");
+    chat("마준상","중앙 비축이 바닥났습니다. 더 보낼 게 없어요…"); return; }
+  c.requested=true; S.queue.push(i);
+  log(`📝 ${c.name} 요청 접수 · 물류 대기 ${S.queue.length}건`,"warn");
+  chat("나(당직)",`${c.name} 용지 부족! 긴급 송부 요청합니다`,true);
+  chat("마준상",`${c.name} 접수했습니다. 상차 순서대로 보냅니다`);
+  depotStep(); render();
+}
+function depotStep(){
+  while(S.queue.length && S.depotReadyAt<=S.simMin && availTrucks()>0 && S.reserveLeft>0){
+    const i=S.queue.shift(), c=S.cells[i]; c.requested=false;
+    const cap=c.printed+c.topup, need=Math.ceil((c.arrived-c.left)-cap+c.actualVoters*0.05);
+    if(need<=0) continue;
+    const amt=Math.min(need,S.reserveLeft);
+    S.reserveLeft-=amt; c.inTransit=true;
+    S.pending.push({i,amt,at:S.simMin+S.d.delay});
+    S.busy.push(S.simMin+S.d.delay*2);
+    S.depotReadyAt=S.simMin+S.loadTime; // 상차 병목
+    if(!c.resupplied){ c.resupplied=true; S.resupplyStations++; }
+    log(`🚚 ${c.name} ${fmt(amt)}장 출발 · 도착 ~${hhmm(S.simMin+S.d.delay)}`,"warn");
+    chat("마준상",`${c.name}行 트럭 출발. 도착 ${hhmm(S.simMin+S.d.delay)}쯤 됩니다`);
+    flyTruck(i);
+  }
+  if(S.queue.length && !S._jam){ S._jam=true;
+    chat("하경표", pickRot(POOL.jam,"jam").replace("${q}",S.queue.length)); }
+  if(!S.queue.length) S._jam=false;
+}
+function flyTruck(i){
+  const grid=$("mapGrid"), cell=grid.querySelector(`.cell[data-i="${i}"]`);
+  if(!cell) return;
+  const t=document.createElement("div"); t.className="truckfly"; t.textContent="🚚";
+  t.style.transform=`translate(${grid.clientWidth/2}px, -10px)`; t.style.opacity="0";
+  grid.appendChild(t);
+  requestAnimationFrame(()=>{ requestAnimationFrame(()=>{
+    t.style.opacity="1";
+    t.style.transform=`translate(${cell.offsetLeft+cell.offsetWidth/2}px, ${cell.offsetTop+cell.offsetHeight/2}px)`;
+  });});
+  setTimeout(()=>{ t.style.opacity="0"; }, 1100);
+  setTimeout(()=>{ t.remove(); }, 1500);
+}
+function autoFill(){
+  const targets=S.cells.map((c,i)=>({c,i})).filter(o=>o.c.status!=="ok"&&!o.c.requested&&!o.c.inTransit)
+    .sort((a,b)=>((b.c.arrived-b.c.left-b.c.printed-b.c.topup)-(a.c.arrived-a.c.left-a.c.printed-a.c.topup)));
+  let q=0;
+  for(const o of targets){ if(S.reserveLeft<=0) break;
+    const c=o.c, cap=c.printed+c.topup, need=(c.arrived-c.left)-cap+c.actualVoters*0.05;
+    if(need>0){ c.requested=true; S.queue.push(o.i); q++; } }
+  if(q===0){ log("요청할 부족 투표소 없음","warn"); return; }
+  log(`📝 ${q}곳 일괄 요청 · 물류 대기 ${S.queue.length}건`,"warn");
+  chat("나(당직)",`부족한 ${q}곳 전부 긴급 송부 요청합니다!`,true);
+  chat("마준상",`한 번에 ${q}곳이요…? 트럭 ${S.fleet}대로 순서대로 처리할게요. 시간 좀 걸려요`);
+  depotStep(); render();
+}
+
+/* ===== 결산 ===== */
+function finish(){
+  if(S.done) return;
+  S.done=true; S.running=false; stopTimer();
+  const totalArrived=S.cells.reduce((a,c)=>a+c.arrived,0);
+  const served=S.cells.reduce((a,c)=>a+c.served,0);
+  const lost=S.totalLost, serveRate=served/Math.max(1,totalArrived);
+  const shortEver=S.cells.filter(c=>c.left>1).length;
+  let score=Math.round(serveRate*620+(S.trust/100)*380-shortEver*10-Math.min(200,lost/50));
+  score=clamp(score,0,1000);
+  const grade=score>=900?"S":score>=800?"A":score>=680?"B":score>=520?"C":score>=380?"D":"F";
+  const pr=+printRatioEl.value, lostR=Math.round(lost);
+  // 비교는 둘 다 '현장 개입 없이' — 인쇄율 변수만 비교(항상 일관)
+  const noHelp=simulateAt(pr/100);
+  const better=simulateAt(Math.min(0.80, pr/100+0.12));
+  const saved=Math.max(0, Math.round(noHelp.lost - lost)); // 당신이 트럭으로 구해낸 인원
+
+  show("result");
+  $("rGrade").textContent=grade;
+  $("rGrade").style.color=grade==="S"||grade==="A"?"var(--ok)":grade==="F"||grade==="D"?"var(--bad)":"var(--accent)";
+  $("rScore").textContent=fmt(score)+"점";
+  $("rVerdict").textContent=verdict(grade,shortEver,lost);
+  $("rMineHd").textContent = `받은 ${pr}% (손 안 댔을 때)`;
+  $("rRealHd").textContent = `${better.pr}% 배정 (손 안 댔을 때)`;
+  $("rMine").innerHTML=resultLines(noHelp);
+  $("rReal").innerHTML=resultLines(better);
+
+  const free=lastFreeBudget();
+  let lesson;
+  if(shortEver===0 && lostR<1 && noHelp.shortStations===0){
+    // 별일 없던 회차(대개 넉넉한 배정)
+    lesson = `이번엔 배정이 넉넉해서 큰 무리는 없었어요. 받은 ${pr}%로도 줄이 길게 밀리진 않았습니다. `+
+      `난이도를 올리거나 배정을 50%까지 낮춰 보면, 그 관행이 어디서부터 무너지는지 바로 보입니다.`;
+  }else if(lostR<1){
+    // 트럭으로 막아낸 회차
+    lesson = `받은 ${pr}%로 손 놨으면 <b>${noHelp.shortStations}곳</b>이 무너질 뻔했는데, 트럭 ${S.fleet}대로 막아냈어요. 잘하셨습니다. `+
+      `다만 현장이 뛰어서지 배정이 넉넉해서가 아니에요. <b>${better.pr}%</b>만 받았어도 애초에 이만큼 뛸 일이 없었습니다. `+
+      `예산도 ${fmt(free/10000)}만원이나 남아 있었고요.`;
+  }else{
+    // 끝내 이탈이 난 회차
+    lesson = `받은 ${pr}%로 트럭 ${S.fleet}대를 굴려 <b>${fmt(saved)}명</b>을 구했지만, <b>${fmt(lostR)}명</b>은 끝내 돌아갔어요. `+
+      `손 놨으면 ${noHelp.shortStations}곳·${fmt(Math.round(noHelp.lost))}명, <b>${better.pr}%</b>만 받았어도 ${better.shortStations}곳·${fmt(Math.round(better.lost))}명이었습니다. `+
+      `인쇄량을 정하는 건 현장이 아니라 위였고, 예산도 ${fmt(free/10000)}만원이나 남아 있었어요.`;
+  }
+  $("rLesson").innerHTML=lesson;
+
+  // 실제 사건 에필로그
+  $("rEpi").innerHTML=`📰 <b>실제 2026.</b> 전국 14,288개 투표소에서 본투표용 용지를 선거인 수의 50% 정도만 찍었습니다. `+
+    `그런데 일부 동네는 실제 투표율이 그 예측을 넘겼고, <b>50곳에서 용지가 부족</b>, <b>22곳은 투표가 멈췄습니다.</b> 특히 송파 쪽에 몰렸어요. `+
+    `6월 5일 선관위는 <b>67개 투표소</b>에 용지를 추가로 보냈다고 밝혔고, 사무총장은 사과했습니다. `+
+    `이번 회차에서 당신은 ${pr}%로 ${shortEver}곳 부족, ${S.resupplyStations}곳 추가 송부였고요. `+
+    `<span style="color:#9aa7b6">게임 속 숫자는 예시 가정이고, 14,288·67·50·22·사과 등은 언론 보도 사실입니다.</span>`;
+
+  genFeed("feedResult",true);
+  window.__result={grade,score,shortEver,lost:lostR,trust:Math.round(S.trust),pr,
+    betterPr:better.pr,betterLost:Math.round(better.lost),diff:S.d.name,resupply:S.resupplyStations};
+  window.__share=`선관위 시뮬레이션 2026(투표용지 편): ${grade}등급 ${score}점 / 발길 돌린 시민 ${fmt(lostR)}명, 추가송부 ${S.resupplyStations}곳 (난이도 ${S.d.name}, 배정 ${pr}%). `+
+    `상부가 ${better.pr}%만 줬어도 이탈 ${fmt(Math.round(better.lost))}명. 무능은 현장이 아니라 배정에서 나왔습니다.`;
+}
+function lastFreeBudget(){
+  const used=(S.printTotal+S.reservePool)*COST_PER_SHEET, budget=S.totalVoters*COST_PER_SHEET*S.d.budgetMul;
+  return budget-used;
+}
+function simulateAt(prFloat){
+  // 같은 날(같은 수요·수요분포)에서 인쇄율만 바꿔 재현. 플레이어 개입 없음.
+  const d=S.d; let arrived=0,served=0,lost=0,shortStations=0;
+  S.cells.forEach(c=>{
+    const printed=Math.round(c.voters*prFloat); let cArr=0,cLeft=0;
+    for(let b=0;b<NB;b++){ cArr+=c.arr[b]; const eff=cArr-cLeft,q=Math.max(0,eff-printed); if(q>0) cLeft+=q*d.loss*BUCKET; }
+    arrived+=cArr; served+=Math.min(cArr-cLeft,printed); lost+=cLeft; if(cLeft>1) shortStations++;
+  });
+  return {pr:Math.round(prFloat*100),rs:1,shortStations,lost,
+    trust:clamp(100-shortStations*6-lost/60,0,100),serveRate:served/Math.max(1,arrived)};
+}
+function simulateBaseline(){ return simulateAt(0.50); }
+function resultLines(o){
+  return `인쇄율 <b>${o.pr}%</b> · 비축 <b>${o.rs}%</b><br>처리율 <b>${(o.serveRate*100).toFixed(1)}%</b><br>`+
+    `부족 발생 투표소 <b style="color:var(--bad)">${o.shortStations}곳</b><br>`+
+    `발길 돌린 시민 <b style="color:var(--crit)">${fmt(o.lost)}명</b><br>신뢰도 <b>${Math.round(o.trust)}</b>`;
+}
+function verdict(g,s,lost){
+  if(g==="S") return "완벽했어요. 단 한 명도 돌려보내지 않았습니다.";
+  if(g==="A") return "거의 완벽합니다. 줄은 섰어도 표는 지켰어요.";
+  if(g==="B") return "막을 수 있던 이탈이 조금 있었습니다.";
+  if(g==="C") return "준비 부족이 드러났어요. 사과가 필요한 수준입니다.";
+  if(g==="D") return `곳곳에서 줄과 항의가 터졌습니다. ${fmt(lost)}명이 발길을 돌렸어요.`;
+  return `대란입니다. 여러 투표소가 무너지고 ${fmt(lost)}명이 투표를 포기했어요 — 2026의 데자뷰죠.`;
+}
+
+/* ===== 수요 곡선 대시보드 ===== */
+function drawCurve(){
+  const cv=$("curve"); if(!cv||!S.natlArr) return;
+  const w=cv.clientWidth||640; if(cv.width!==w) cv.width=w; const h=cv.height;
+  const ctx=cv.getContext("2d"); ctx.clearRect(0,0,w,h);
+  const arr=S.natlArr, max=S.natlMax, n=arr.length;
+  const X=b=>b/(n-1)*w, Y=v=>h-6-(v/max)*(h-20);
+  // 전체 곡선(흐릿한 영역)
+  ctx.beginPath(); ctx.moveTo(0,h);
+  for(let b=0;b<n;b++) ctx.lineTo(X(b),Y(arr[b]));
+  ctx.lineTo(w,h); ctx.closePath(); ctx.fillStyle="rgba(78,161,255,.10)"; ctx.fill();
+  // 현재까지 채운 영역
+  const nb=Math.max(0,Math.min(n-1,Math.floor((S.simMin-DAY_START)/BUCKET)));
+  ctx.beginPath(); ctx.moveTo(0,h);
+  for(let b=0;b<=nb;b++) ctx.lineTo(X(b),Y(arr[b]));
+  ctx.lineTo(X(nb),h); ctx.closePath(); ctx.fillStyle="rgba(232,179,57,.30)"; ctx.fill();
+  // 라인
+  ctx.beginPath();
+  for(let b=0;b<n;b++){ const px=X(b),py=Y(arr[b]); b?ctx.lineTo(px,py):ctx.moveTo(px,py); }
+  ctx.strokeStyle="#7fb3ff"; ctx.lineWidth=1.5; ctx.stroke();
+  // 지금 위치
+  ctx.beginPath(); ctx.moveTo(X(nb),0); ctx.lineTo(X(nb),h); ctx.strokeStyle="#ff5a5a"; ctx.lineWidth=1.5; ctx.stroke();
+  // 시간 라벨
+  ctx.fillStyle="#8a97a6"; ctx.font="10px sans-serif";
+  [[18,"오전"],[39,"점심"],[65,"저녁 폭주"]].forEach(([b,t])=>ctx.fillText(t,Math.min(w-44,X(b)-8),12));
+  // KPI
+  const rate=Math.round(arr[nb]||0), arrived=S.cells.reduce((a,c)=>a+c.arrived,0);
+  const procRate=arrived>0?(S.totalServed/arrived*100):100;
+  const rating=S.totalLost<1?"👍 완벽 방어 중!":S.totalLost<300?"🙂 버틸 만해요":S.totalLost<1500?"😣 흔들리는 중…":"🔥 위태롭습니다!";
+  $("curveKpi").innerHTML=`현재 <b>${hhmm(S.simMin)}</b> · 도착 <b>${fmt(rate)}명/10분</b> · `+
+    `누적 투표 <b>${fmt(S.totalServed)}</b> · 처리율 <b>${procRate.toFixed(1)}%</b> · 이탈 <b style="color:var(--crit)">${fmt(S.totalLost)}</b> · 기세 <b>${rating}</b>`;
+}
+
+/* ===== 렌더 ===== */
+function render(){
+  drawCurve();
+  $("clock").textContent=hhmm(S.simMin);
+  $("gTrust").textContent=Math.round(S.trust);
+  $("trustBar").style.width=S.trust+"%";
+  $("trustBar").style.background=S.trust>60?"var(--ok)":S.trust>30?"var(--warn)":"var(--bad)";
+  $("gReserve").textContent=fmt(S.reserveLeft);
+  $("gShort").textContent=S.shortCount;
+  $("gLost").textContent=fmt(S.totalLost);
+  $("gTrucks").textContent=availTrucks()+"/"+S.fleet+(S.queue.length?" · 대기 "+S.queue.length:"");
+  $("gServed").textContent=fmt(S.totalServed);
+  const nb=Math.max(0,Math.min(NB-1,Math.floor((S.simMin-DAY_START)/BUCKET)));
+  $("mapGrid").innerHTML=S.cells.map((c,i)=>{
+    const cap=c.printed+c.topup, eff=c.arrived-c.left;
+    const fill=Math.min(100,Math.round(eff/Math.max(1,cap)*100)), queue=Math.max(0,eff-cap);
+    const badge=c.status==="short"?"부족":c.status==="tight"?"임박":"정상";
+    const pend=S.pending.filter(p=>p.i===i).reduce((a,p)=>a+p.amt,0);
+    let tag="";
+    if(pend>0) tag=`<div class="truck">🚚 ${fmt(pend)}장 배송중…</div>`;
+    else if(c.requested) tag=`<div class="truck" style="color:#ffd98a">⏳ 상차 대기중</div>`;
+    // 대기/유동 인원 점 시각화
+    let ppl;
+    if(queue>0){ const dn=Math.min(34,Math.ceil(queue/150)); ppl=`${"•".repeat(dn)} ${fmt(queue)}명 줄섬`; }
+    else { const inflow=c.arr[nb]||0, dn=Math.max(1,Math.min(14,Math.round(inflow/120))); ppl="•".repeat(dn); }
+    return `<div class="cell ${c.status} ${c.hot?'hot':''}" data-i="${i}">
+      <span class="badge">${badge}</span><div class="nm">${c.name}</div>
+      <div class="meta">도착 ${fmt(c.arrived)} / 보유 ${fmt(cap)}</div>
+      ${queue>0?`<div class="meta" style="color:#ff9d9d">이탈 ${fmt(c.left)}명</div>`:''}
+      <div class="q"><i style="width:${fill}%;background:${fill>=100?'var(--crit)':'var(--accent2)'}"></i></div>
+      <div class="ppl">${ppl}</div>
+      ${tag}
+      ${c.flashGood?'<div class="float good">막았다! 👍</div>':(c.flash?'<div class="float">−이탈</div>':'')}</div>`;
+  }).join("");
+  S.cells.forEach(c=>{c.flash=0;c.flashGood=0;});
+  $("mapGrid").querySelectorAll(".cell").forEach(el=>{ el.onclick=()=>requestSupply(+el.dataset.i); });
+}
+
+/* ===== 가상 SNS 반응 ===== */
+const AV=["#e2574c","#3f86c4","#5aa469","#c47f3f","#8a63c4","#c43f8e","#3fa9a0"];
+const HANDLES=[["송파주민_미진","comm","송파맘 커뮤"],["@minji_votes","insta","인스타"],
+  ["퇴근길_유권자","threads","쓰레드"],["@seoul_daily_kim","threads","쓰레드"],
+  ["동네소식_관악","comm","지역 커뮤"],["@jiwon.choi","insta","인스타"],
+  ["첫투표_07","threads","쓰레드"],["워킹맘_강동","comm","맘카페"],
+  ["@hojun_log","threads","쓰레드"],["냉정한_관찰자","comm","시사 커뮤"]];
+const POSTS={
+  calm:["오늘 투표 금방 했네 ㅎㅎ 줄도 짧고 용지도 넉넉. 이게 정상이지","투표 인증 📷 5분컷. 깔끔하게 잘 돌아가더라",
+    "별일 없이 한 표 찍고 옴. 종일 고생하시는 분들 감사","준비 잘 됐나봐. 기다림 없이 끝났다","아침에 후딱 하고 출근. 쾌적했음"],
+  tight:["줄이 좀 길긴 한데 그래도 용지는 있어서 다행","사람 많아서 20분 기다림. 용지 떨어질까봐 조마조마했네",
+    "오후 되니까 확 붐비네. 일찍 가길 잘했다","직원분들 진땀 빼시던데… 그래도 어떻게든 굴러는 감",
+    "줄 길어지는데 용지는 괜찮으려나… 불안하다"],
+  shortage:["???? 투표소 왔는데 용지가 없대. 이게 말이 됨?","용지 부족이라고 기다리래요. 선거에서 용지가 모자란다고요??",
+    "한 시간 줄 섰는데 \"용지 소진\" 안내. 발길 돌리는 어르신들 보니까 화나네","투표용지가 없어서 투표를 못 한다니. 2026년 맞아?",
+    "송파 용지 없다더니 진짜였네. 추가로 가져온다고 대기 중","아니 용지가 왜 없어요? 선거인 수 뻔히 아는데??",
+    "두 번 갔다 두 번 다 \"기다리세요\". 일은 언제 가라고요","#투표용지부족 실시간 트렌드 올라옴"],
+  crisis:["전국에서 용지 부족이라는데, 선거인 수는 이미 정해져 있잖아. 이게 어떻게 가능?",
+    "예산 아끼려고 적게 찍었다? 참정권을 돈으로 계산했다는 소리잖아","추가로 보냈다는데 그동안 돌아간 사람은? 사과 말고 책임을 지세요",
+    "\"평균 안에서 준비했다\"… 평균이 변명이 되나. 한 명이라도 못 찍으면 실패지","어르신들 두세 번 헛걸음. 실수가 아니라 시스템 문제다",
+    "사과는 빠르네. 근데 사과로 끝낼 일이 아니야. 진상규명 해야지","50%만 찍는 게 관행이었다고? 그 관행을 누가 정했는데",
+    "현장 직원 탓하지 마세요. 용지 몇 장 찍을지는 그분들이 정한 게 아닙니다","돈 남았다며. 아껴서 누구 좋으라고 안 찍은 거야","투표 못 하고 돌아선 한 표 한 표가 다 무효된 민심이다"]};
+// 가상 속보 언론 계정
+const NEWS_OUT=["속보채널","현장24","뉴스픽","팩트라인","오늘의속보"];
+const NEWSP={
+  calm:["[현장] 차분한 투표 분위기… 큰 혼란 없이 진행"],
+  tight:["[현장] 곳곳 투표 행렬 길어져… 용지 수급 주목","[속보] 일부 투표소 대기 시간 증가"],
+  shortage:["[속보] 일부 투표소 투표용지 부족… 추가 송부 시작","[현장] \"용지 없어 발길 돌렸다\" 시민 항의 잇따라","[속보] SNS '투표용지부족' 실시간 급상승"],
+  crisis:["[속보] 전국 투표소 용지 부족 사태… 선관위 \"추가 송부 중\"","[현장] 송파 등 투표 중단 속출… 시민들 분통","[단독] \"예산 남는데 절반만 인쇄\" 관행 도마 위","[속보] 야권 \"참정권 침해\" 진상규명 요구","[현장] 마감 임박 투표소 앞 장사진… 항의 고조"]};
+function tierLikes(tier,seed){
+  const R={calm:[80,1400],tight:[500,4500],shortage:[2500,22000],crisis:[8000,82000]}[tier]||[80,1400];
+  const f=Math.abs(Math.sin(seed*12.9898)*43758.5453), fr=f-Math.floor(f);
+  return Math.floor(R[0]+fr*(R[1]-R[0]));
+}
+function tierOf(){
+  const lost=S.totalLost;
+  if(S.shortCount>=4||S.trust<45||lost>3000) return "crisis";
+  if(S.shortCount>=1||lost>50) return "shortage";
+  if(S.cells.some(c=>c.status==="tight")) return "tight";
+  return "calm";
+}
+function genOnePost(idx){
+  const tier=tierOf();
+  if((tier==="crisis"||tier==="shortage") && idx%4===1){
+    const out=NEWS_OUT[idx%NEWS_OUT.length], np=NEWSP[tier];
+    return {handle:out,plat:"news",platName:"🔴속보",body:np[(idx*3)%np.length],verified:true,
+      likes:tierLikes(tier,idx+99),color:"#c0392b"};
+  }
+  const pool=POSTS[tier], h=HANDLES[(idx*5+3)%HANDLES.length];
+  return {handle:h[0],plat:h[1],platName:h[2],body:pool[(idx*7)%pool.length],verified:false,
+    likes:tierLikes(tier,idx+1),color:AV[idx%AV.length]};
+}
+function postHTML(p){
+  const init=p.handle.replace(/[@_]/g,"").charAt(0).toUpperCase();
+  const lab=p.plat==="insta"?["❤️ 좋아요","💬 댓글"]:p.plat==="threads"?["🔁 리포스트","💬 답글"]:
+    p.plat==="news"?["📣 공유","💬 댓글"]:["👍 추천","💬 댓글"];
+  const cmts=Math.floor(p.likes/9), vf=p.verified?` <span class="verified">✔︎</span>`:"";
+  return `<div class="top"><div class="av" style="background:${p.color}">${init}</div>
+    <div class="hd">${p.handle}${vf} <small>· 방금</small></div><div class="plat">${p.platName}</div></div>
+    <div class="body">${p.body}</div>
+    <div class="react"><span>${lab[0]} <b>${fmt(p.likes)}</b></span><span>${lab[1]} <b>${fmt(cmts)}</b></span></div>`;
+}
+function feedPush(targetId,p){
+  const box=$(targetId); if(!box) return;
+  const el=document.createElement("div"); el.className="post "+p.plat; el.innerHTML=postHTML(p);
+  box.insertBefore(el, box.firstChild);
+  while(box.children.length>6) box.removeChild(box.lastChild);
+}
+function updateTrend(){
+  const tier=tierOf(), el=$("feedTrend"), txt=$("feedTrendTxt"); if(!el) return;
+  el.classList.toggle("live", tier==="shortage"||tier==="crisis");
+  txt.innerHTML = tier==="crisis"?"🔴 LIVE · #투표용지대란 실시간 검색 1위 · 분노 폭주 중"
+    : tier==="shortage"?"🔴 LIVE · #투표용지부족 실시간 급상승 중"
+    : tier==="tight"?"🟡 #줄긴투표소 슬슬 오르는 중"
+    : "🟢 평온한 투표 분위기 · #투표인증";
+}
+function streamFeed(){
+  S.feedCur=(S.feedCur||0); const off=(S.chatSeed||0);
+  feedPush("feed", genOnePost(off+S.feedCur)); S.feedCur++;
+  if(tierOf()==="crisis" && S.feedCur%2===0){ feedPush("feed", genOnePost(off+S.feedCur)); S.feedCur++; }
+  updateTrend();
+}
+function feedReact(name){ // 부족 발생 즉시 현장 제보
+  feedPush("feed",{handle:"현장제보_익명",plat:"comm",platName:"제보",
+    body:`방금 ${name} 갔는데 용지가 없대요 ㄷㄷ 줄만 길어요`,verified:false,
+    likes:tierLikes("shortage",(S.chatSeed||0)+name.length),color:"#c43f8e"});
+  updateTrend();
+}
+function genFeed(targetId){ // 결과 화면용 일괄 6개
+  const off=(S.chatSeed||0); let html="";
+  for(let i=0;i<6;i++){ const p=genOnePost(off+i*3+7); html+=`<div class="post ${p.plat}">${postHTML(p)}</div>`; }
+  $(targetId).innerHTML=html;
+}
+
+/* ===== 토스트(칭찬 팝업) ===== */
+function toast(msg){
+  const t=document.createElement("div"); t.className="toast"; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),1700);
+}
+/* ===== 로그/화면 ===== */
+function log(msg,type){
+  const cls=type==="bad"?"e-bad":type==="ok"?"e-ok":type==="warn"?"e-warn":"";
+  const d=document.createElement("div"); d.className=cls;
+  d.textContent=(S?hhmm(S.simMin)+" ":"")+msg; $("log").prepend(d);
+}
+/* ===== 공무원 단톡방 ===== */
+const CHAT_AV={"도윤기":"#c0392b","마준상":"#2e6da4","연소현":"#1f8a70","하경표":"#d68910",
+  "서가람":"#7d4fc4","윤하란":"#5d6d7e"};
+function chatSys(text){ const el=document.createElement("div"); el.className="sys"; el.textContent=text;
+  $("chat").appendChild(el); $("chat").scrollTop=$("chat").scrollHeight; }
+function chat(who,text,mine){
+  const wrap=document.createElement("div"); wrap.className="msg"+(mine?" mine":"");
+  const color=CHAT_AV[who]||"#445"; const init=who.replace(/[()]/g,"").charAt(0);
+  wrap.innerHTML=`<div class="av" style="background:${color}">${init}</div>
+    <div class="col"><div class="who">${who}</div>
+      <div class="row2"><div class="bub">${text}</div><div class="tm">${S?hhmm(S.simMin):""}</div></div></div>`;
+  const box=$("chat"); box.appendChild(wrap); box.scrollTop=box.scrollHeight;
+}
+// 시간 기반 단톡 시나리오(백본)
+const CHAT_TL=[
+  [360,"도윤기","자, 06시 개시합니다. 다들 침착하게 가시죠."],
+  [363,"하경표","좋은 아침이에요~ 커피 한 잔씩 하시고 시작하시죠 ☕"],
+  [367,"연소현","근데 총괄님, 이번에도 용지를 선거인 50%로만 찍었잖아요. 송파는 그 선 넘깁니다."],
+  [371,"마준상","비축은 규정상 1%예요. 더는 못 풀어요."],
+  [375,"연소현","어제 증량 요청 올렸다가 또 반려됐고요…"],
+  [379,"윤하란","요청·반려 시각까지 회의록에 남겨둘게요."],
+  [415,"서가람","공보실은 대기 중입니다. 별일 없어야 할 텐데요."],
+  [470,"하경표","07시 반. 아직 한산해요. 이때 비축 미리 깔면 좋은데."],
+  [540,"하경표","오전 피크 들어갑니다. 송파 가 줄 50m 넘었어요."],
+  [565,"도윤기","평균 안쪽이니 괜찮을 거예요. 좀 보죠."],
+  [640,"연소현","총괄님, '평균'은 변명이 안 돼요. 한 곳만 넘쳐도 거긴 못 찍습니다."],
+  [726,"도윤기","점심이라 좀 빠지네요? 거봐요, 안정적이라니까."],
+  [760,"윤하란","한산할 때 비축 미리 돌리는 게 정석이에요. 저녁 옵니다."],
+  [820,"마준상","트럭 점검 끝났습니다. 근데 대수가 적어서 걱정이네요."],
+  [930,"하경표","곧 저녁이에요. 퇴근길 인파 들어오기 시작합니다."],
+  [1015,"서가람","민원 들어오기 시작했어요. 기사도 곧 뜰 듯합니다."],
+  [1055,"윤하란","마감 임박이네요. 오늘 기록할 게 많겠어요…"]
+];
+// 상황별 멘트 풀 (회전 선택 → 매번 다른 대사)
+const POOL={
+  shortField:["${n} 용지 소진!! 긴급 송부 부탁드려요!!","${n} 동났습니다. 줄 선 분들 난리예요.",
+    "${n} 떨어졌어요! 빨리 좀 보내주세요.","${n} 바닥났습니다. 어르신들 돌아가세요…","${n} 용지 끝!! 여기 지금 아수라장이에요."],
+  shortFore:["…${n}이요. 제가 콕 집었던 그곳입니다.","${n}, 예측표 1순위였어요. 그럴 줄 알았습니다.",
+    "거봐요 ${n}부터 터지죠. 말씀드렸잖아요.","${n}… 어제 증량 요청했다 반려된 데예요."],
+  arrive:["${n} 용지 도착! 줄 빠지기 시작해요. 휴…","${n} 들어왔습니다. 일단 한숨 돌렸어요.",
+    "${n} 보충 완료! 여긴 잡혔습니다.","${n} 도착했어요. 어휴 아슬아슬했네요."],
+  jam:["대기 ${q}건인데 트럭이 안 와요… 줄만 길어져요.","트럭이 다 나가서 ${q}건 묶였어요. 발 동동.",
+    "상차장이 막혔습니다. ${q}건 대기 중이에요.","트럭 부족이요. ${q}곳이 순서 기다리는 중…"]
+};
+const REJECT=[["마준상","상부 회신: 반려랍니다. '규정상 추가 불가'래요…"],["윤하란","또 반려네요. 시각·사유 기록합니다."],
+  ["하경표","현장은 무너지는데 위에선 규정만 읊네요…"],["연소현","제가 어제 올렸던 것도 똑같이 반려였죠."],
+  ["서가람","반려 났다고 기자한테는 뭐라 하죠…"]];
+const MASS=[["하경표","여기저기 동시에 무너져요. 트럭이 못 따라옵니다!"],["도윤기","어… 이게 왜 이렇게까지…"],
+  ["윤하란","사전 경고 있었던 점, 회의록에 명시합니다."],["연소현","'평균 안에서 준비했다'는 말, 지금도 유효한가요?"],
+  ["서가람","속보 떴습니다. '투표소 용지 부족'이요."]];
+const AMBIENT=[["하경표","어르신 한 분이 두 번째 헛걸음이세요… 죄송해서 어쩌죠"],["서가람","지역 기자한테 전화 왔어요. 일단 '확인 중'이라 했습니다."],
+  ["마준상","옆 구청은 좀 어떤지 모르겠네요."],["연소현","제 예측표 다시 봐도 송파가 제일 위험해요."],
+  ["하경표","민원인 한 분이 고함치셔서 진땀 뺐네요…"],["윤하란","지금까지 상황, 시간대별로 정리해 두고 있어요."],
+  ["도윤기","다들 고생 많아요. 조금만 더 버팁시다."],["서가람","SNS에 우리 투표소 줄 사진 올라왔네요…"],
+  ["마준상","상차장에 트럭이 묶여서 출발이 자꾸 늦어요."],["하경표","물 좀 드시면서 하세요들. 길어집니다."],
+  ["연소현","이거 작년이랑 판박이예요. 진짜."],["서가람","상부에서 '상황 보고 올리라' 합니다. 또요…"],
+  ["윤하란","반려 이력만 벌써 몇 건째네요."],["하경표","아이 데리고 오신 분 먼저 안내했어요."],
+  ["마준상","비축 남은 거 계속 확인하는데, 아슬아슬합니다."],["연소현","평균만 보지 말고 분산을 봐야 한다니까요…"],
+  ["서가람","댓글 분위기가 심상치 않아요."],["하경표","줄 선 분들 번호표라도 돌릴까요?"],
+  ["윤하란","현장 사진이랑 시각, 증빙으로 남겨둡니다."],["마준상","트럭 한 대 복귀했어요. 바로 다음 배차 돌립니다."],
+  ["하경표","저쪽 동 주민분들 단체로 오셨어요. 줄 더 길어집니다."],["도윤기","언론엔 일단 차분히 대응합시다."]];
+function pickRot(pool,key){
+  S._rot=S._rot||{};
+  const i=((S.chatSeed||0)+key.length*7+(S._rot[key]||0))%pool.length;
+  S._rot[key]=(S._rot[key]||0)+1; return pool[i];
+}
+function chatTimeline(){
+  while(S.chatIdx<CHAT_TL.length && S.simMin>=CHAT_TL[S.chatIdx][0]){
+    const m=CHAT_TL[S.chatIdx++]; chat(m[1],m[2]);
+  }
+}
+function maybeAmbient(){
+  if(S.done || S.simMin<S.nextAmbient) return;
+  const a=pickRot(AMBIENT,"amb"); chat(a[0],a[1]);
+  S.nextAmbient=S.simMin + 42 + (S.lastBucket%5)*7; // 42~70분 간격, 매번 다른 내용
+}
+function show(which){
+  $("screen-intro").classList.toggle("hidden",which!=="intro");
+  $("screen-strategy").classList.toggle("hidden",which!=="strategy");
+  $("screen-game").classList.toggle("hidden",which!=="game");
+  $("screen-result").classList.toggle("hidden",which!=="result");
+  $("apphead").classList.toggle("hidden",which==="intro"); // 타이틀 화면에선 헤더 숨김
+  window.scrollTo(0,0);
+}
+function setPlayUI(r){ $("playBtn").textContent=r?"⏸ 일시정지":"▶ 재개"; }
+function setSpeedUI(s){ $("speedSeg").querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.s===s)); }
+function applyDiffDefaults(){ const d=DIFF[diff]; printRatioEl.value=d.pr; reserveEl.value=d.rs; }
+
+/* ===== 바인딩 ===== */
+$("diffSeg").querySelectorAll("button").forEach(b=>{
+  b.onclick=()=>{ $("diffSeg").querySelectorAll("button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on"); diff=b.dataset.d; applyDiffDefaults(); refreshStrategy(); };
+});
+$("modeSeg").querySelectorAll("button").forEach(b=>{
+  b.onclick=()=>{ mode=b.dataset.m; applyModeUI(); refreshStrategy(); };
+});
+$("prePosBtn").onclick=()=>{ prePos=!prePos;
+  $("prePosBtn").textContent=`🎯 예측 핫스팟에 비축 사전배치: ${prePos?"ON":"OFF"}`;
+  $("prePosBtn").style.borderColor=prePos?"var(--ok)":"var(--line)"; };
+printRatioEl.oninput=refreshStrategy;
+reserveEl.oninput=refreshStrategy;
+fleetEl.oninput=refreshStrategy;
+$("startBtn").onclick=startGame;
+$("reseedBtn").onclick=()=>{ SEED=(SEED*1103515245+12345)>>>0; refreshStrategy();
+  $("forecastHint").textContent="🔮 연소현: \"날씨는 바뀌었어도, 송파는 여전히 위험합니다.\""; };
+$("playBtn").onclick=()=>{ if(!S)return; S.running=!S.running; setPlayUI(S.running); };
+$("speedSeg").querySelectorAll("button").forEach(b=>{ b.onclick=()=>{ if(!S)return; S.speed=+b.dataset.s; setSpeedUI(S.speed); }; });
+$("autoFillBtn").onclick=autoFill;
+$("hqBtn").onclick=requestHQ;
+$("quitBtn").onclick=finish;
+
+/* 미공개 수치 가상 추정 (사실 아님) */
+function fillFacts(){
+  // 가정: 중단 22곳×100~300명 귀가, 부족 50곳×150~400명 대기
+  const giveUpLo=22*100, giveUpHi=22*300, leftLo=50*150, leftHi=50*400;
+  $("estBox").innerHTML=`🔎 아래는 <b>아직 공식 발표가 안 된 수치</b>예요(진상조사 확인 중). 시뮬레이션으로 어림한 <b>가상 추정치라 사실은 아닙니다.</b><br>`+
+    `<span style="color:#9aa7b6">잡은 가정: 중단 22곳은 한 곳당 100~300명 귀가, 부족 50곳은 한 곳당 150~400명 대기.</span><br>`+
+    `· 끝내 투표 못 하고 포기: <b>약 ${fmt(giveUpLo)}~${fmt(giveUpHi)}명</b><br>`+
+    `· 줄 섰다 돌아간 사람: <b>약 ${fmt(leftLo)}~${fmt(leftHi)}명</b><br>`+
+    `· 부족 투표소 평균 대기: <b>약 150~400명</b>`;
+}
+$("introBtn").onclick=()=>{ show("strategy"); refreshStrategy(); };
+$("againBtn").onclick=()=>{ show("strategy"); refreshStrategy(); };
+$("instaBtn").onclick=makeInstaCard;
+function wrapText(ctx,text,cx,y,maxW,lh){
+  const words=text.split(" "); let line="", yy=y;
+  for(const w of words){ const t=line?line+" "+w:w;
+    if(ctx.measureText(t).width>maxW && line){ ctx.fillText(line,cx,yy); line=w; yy+=lh; } else line=t; }
+  if(line){ ctx.fillText(line,cx,yy); yy+=lh; } return yy;
+}
+function makeInstaCard(){
+  const r=window.__result; if(!r){ alert("먼저 한 판을 끝내 주세요."); return; }
+  const W=1080,H=1080,cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+  const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#161d26"); g.addColorStop(1,"#0c0f13");
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.textAlign="center";
+  x.fillStyle="#e8b339"; x.font="bold 38px sans-serif";
+  x.fillText("선관위 시뮬레이션 2026 · 투표용지 편", W/2, 120);
+  const gc=(r.grade==="S"||r.grade==="A")?"#3fb968":(r.grade==="F"||r.grade==="D")?"#e24a4a":"#e8b339";
+  x.fillStyle=gc; x.font="900 300px sans-serif"; x.fillText(r.grade, W/2, 430);
+  x.fillStyle="#e6ebf2"; x.font="bold 76px sans-serif"; x.fillText(r.score.toLocaleString("ko-KR")+"점", W/2, 545);
+  x.fillStyle="#9aa7b6"; x.font="36px sans-serif";
+  x.fillText(`난이도 ${r.diff} · 상부 배정 ${r.pr}% · 부족 ${r.shortEver}곳`, W/2, 620);
+  x.fillStyle="#ff7a7a"; x.font="bold 56px sans-serif";
+  x.fillText(`발길 돌린 시민 ${r.lost.toLocaleString("ko-KR")}명`, W/2, 710);
+  x.fillStyle="#f1d99a"; x.font="34px sans-serif";
+  const yEnd=wrapText(x,`상부가 ${r.betterPr}%만 줬어도 ${r.betterLost.toLocaleString("ko-KR")}명이었습니다. 무능은 현장이 아니라 배정에서 나왔습니다.`,W/2,790,920,48);
+  x.fillStyle="#4ea1ff"; x.font="bold 38px sans-serif";
+  x.fillText("#투표용지대란 #선관위시뮬레이션", W/2, Math.max(yEnd+30,960));
+  x.fillStyle="#6b7682"; x.font="24px sans-serif";
+  x.fillText("교육용 풍자 · 인물 전원 가명 · 수치는 예시 가정", W/2, 1035);
+  const url=cv.toDataURL("image/png");
+  const isMobile=window.matchMedia && window.matchMedia("(max-width:600px)").matches;
+  if(isMobile){ // 모바일: 새 탭에 이미지 → 길게 눌러 저장
+    const w=window.open(); if(w){ w.document.write(`<title>결과카드</title><body style="margin:0;background:#000"><img src="${url}" style="width:100%"><p style="color:#aaa;font:14px sans-serif;text-align:center">이미지를 길게 눌러 저장하세요</p></body>`); }
+    else location.href=url;
+  }else{
+    try{ const a=document.createElement("a"); a.download=`선관위시뮬_${r.grade}_${r.score}.png`; a.href=url; a.click(); }
+    catch(e){ window.open(url,"_blank"); }
+  }
+}
+$("shareBtn").onclick=()=>{ const t=window.__share||"";
+  navigator.clipboard?.writeText(t).then(()=>alert("결과를 복사했어요.\n\n"+t),()=>prompt("복사:",t)); };
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space" && S && !S.done && !$("screen-game").classList.contains("hidden")){
+    e.preventDefault(); S.running=!S.running; setPlayUI(S.running);
+  }
+});
+
+/* 시작 */
+renderChars(); fillFacts(); applyModeUI(); refreshStrategy(); show("intro");
+})();
+</script>
+</body>
+</html>
